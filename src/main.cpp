@@ -218,6 +218,9 @@ void handleSerialBench() {
 
 void setup() {
   Serial.begin(115200);
+#if ARDUINO_USB_MODE && ARDUINO_USB_CDC_ON_BOOT
+  Serial.setTxTimeoutMs(0);
+#endif
   delay(250);
 
   initRuntimeTelemetry();
