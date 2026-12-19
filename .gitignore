@@ -1,0 +1,9 @@
+.pio/
+.vscode/
+.DS_Store
+*.bin
+*.elf
+*.map
+*.local*
+PENDIENTE_CONTINUAR.md
+.env*

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1120">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Control S304</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <div class="brand">Control S304</div>
+      <div class="brand-sub" id="hdrUser">Sin perfil cargado</div>
+    </div>
+    <span class="pill" id="connPill">Desconectado</span>
+  </header>
+
+  <main>
+    <!-- TAB 1: ACCESO -->
+    <section class="view active" id="view-access">
+      <div class="card">
+        <button class="hero-open btn-full" id="btnOpen" onclick="doOpenDoor()" disabled>
+          <span>Abrir</span>
+          <small id="openHint">Carga un perfil para empezar</small>
+        </button>
+        <div class="row">
+          <button class="btn-sec" id="btnReconnect" onclick="connectBle(false)">Conectar</button>
+          <button class="btn-ghost" id="btnDisconnect" onclick="disconnectBle()" disabled>Desconectar</button>
+        </div>
+        <div class="muted" style="margin-top:8px">
+          Autenticación cifrada de un solo uso (HMAC-SHA256). La conexión se libera automáticamente tras abrir o al salir de la pestaña.
+        </div>
+      </div>
+
+      <div class="card" id="profileCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <h2 style="margin:0">Perfil en este móvil</h2>
+          <span class="pill pill-warn" id="profileBadge">Sin vincular</span>
+        </div>
+        <div class="muted" id="profileInfo" style="margin-top:6px">
+          Importa tu código <code>CA1:...</code> o escanea el QR entregado por el administrador.
+        </div>
+
+        <details id="importDetails" style="margin-top:10px" open>
+          <summary class="muted" style="cursor:pointer;font-weight:600">Importar / cambiar perfil</summary>
+          <div class="row">
+            <button class="btn-sec" onclick="startQrScanner()" id="btnScanQr">Escanear QR</button>
+            <button class="btn-ghost hidden" onclick="stopQrScanner()" id="btnStopQr">Cerrar cámara</button>
+          </div>
+          <div class="scanner-box" id="scannerBox">
+            <video id="qrVideo" playsinline muted></video>
+            <div class="muted" style="margin-top:6px">Apunta al código QR de importación.</div>
+          </div>
+          <label for="tokenInput">O pega el código <code>CA1:...</code> o enlace de invitación:</label>
+          <textarea id="tokenInput" rows="2" placeholder="CA1:1:A:Admin:..."></textarea>
+          <div class="row">
+            <button class="btn-ok" onclick="importFromInput()">Guardar perfil</button>
+            <button class="btn-err" onclick="clearProfile()">Borrar perfil</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <h3>Registro de actividad</h3>
+        <div class="log" id="logBox">Listo.</div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ADMINISTRACIÓN -->
+    <section class="view" id="view-admin">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <h2 style="margin:0">Ventana de alta de usuarios</h2>
+          <span class="pill" id="pairBadge">Cerrada</span>
+        </div>
+        <div class="muted" style="margin-top:4px">
+          Por seguridad, solo se pueden registrar nuevos usuarios mientras la ventana está abierta.
+        </div>
+
+        <div class="countdown-box" id="pairCountdownBox">
+          <div>
+            <div style="font-size:0.78rem;color:#fde68a;font-weight:700">VENTANA ABIERTA</div>
+            <div class="muted" style="color:#fef3c7">Lista para registrar un nuevo perfil</div>
+          </div>
+          <div style="text-align:right">
+            <div class="countdown-num" id="pairCountdownNum">60s</div>
+            <button class="btn-err" style="padding:6px 10px;font-size:0.76rem;margin-top:4px" onclick="adminClosePair()">Cerrar ahora</button>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:12px">
+          <button class="btn-full hold-btn" id="btnPairTrigger">
+            <div class="hold-progress" id="holdProgress"></div>
+            <span id="pairTriggerLabel">Mantén pulsado 2 s para abrir ventana (60 s)</span>
+          </button>
+        </div>
+
+        <details style="margin-top:10px">
+          <summary class="muted" style="cursor:pointer">Configurar disparo y duración de ventana</summary>
+          <label for="pairMode">Acción para abrir ventana:</label>
+          <select id="pairMode" onchange="savePairPrefs()">
+            <option value="hold">Mantener pulsado 2 segundos</option>
+            <option value="pin">Doble confirmación + PIN local</option>
+          </select>
+          <label for="pairDuration">Duración por defecto (15–300 s):</label>
+          <input type="number" id="pairDuration" min="15" max="300" value="60" onchange="savePairPrefs()">
+          <label class="chk-line">
+            <input type="checkbox" id="pairAutoClose" checked onchange="savePairPrefs()">
+            Cerrar automáticamente tras añadir 1 usuario
+          </label>
+          <div id="pinPrefBox" class="hidden">
+            <label for="localAdminPin">PIN local de confirmación (solo en este móvil, 4–8 dígitos):</label>
+            <input type="password" id="localAdminPin" inputmode="numeric" maxlength="8" placeholder="Ej. 1234" onchange="savePairPrefs()">
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>Asistente: Añadir nuevo usuario</h2>
+        <div class="muted">1. Escribe nombre y rol. 2. La app genera una clave criptográfica de 256 bits, la registra en el nodo (abriendo la ventana si hace falta) y te muestra el QR para el nuevo móvil.</div>
+        <label for="newUserName">Nombre (máx. 20 caracteres):</label>
+        <input type="text" id="newUserName" maxlength="20" placeholder="Ej. Ana">
+        <label for="newUserRole">Rol:</label>
+        <select id="newUserRole">
+          <option value="U">Usuario (solo abrir)</option>
+          <option value="A">Administrador</option>
+        </select>
+        <div class="row">
+          <button class="btn-ok btn-full" onclick="adminAddUserWizard()">Generar clave y registrar usuario</button>
+        </div>
+
+        <div id="wizardResult" class="hidden" style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px">
+          <h3>Invitación lista para <span id="wizName"></span></h3>
+          <div class="row" style="margin-top:6px">
+            <button class="btn-sec" id="btnQrModeUrl" onclick="setWizardQrMode('url')">QR Enlace PWA</button>
+            <button class="btn-ghost" id="btnQrModeTok" onclick="setWizardQrMode('token')">QR Código CA1</button>
+          </div>
+          <div class="qr-wrap" id="wizQr"></div>
+          <div class="mono" id="wizText"></div>
+          <div class="row">
+            <button class="btn-sec" onclick="copyWizard('url')">Copiar enlace</button>
+            <button class="btn-ghost" onclick="copyWizard('token')">Copiar CA1</button>
+          </div>
+          <div class="muted" style="margin-top:8px">
+            En el móvil nuevo: abre la PWA (o escanea el QR), pulsa <strong>Abrir</strong> y verifica con <strong>Revisión → Test de autenticación</strong>.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <h2 style="margin:0">Usuarios registrados</h2>
+          <button class="btn-sec" style="padding:7px 11px;font-size:0.8rem" onclick="adminRefreshUsers()">Actualizar</button>
+        </div>
+        <div id="adminUsersList" class="muted" style="margin-top:8px">Pulsa "Actualizar" para consultar la tabla del nodo.</div>
+      </div>
+
+      <div class="card">
+        <h2>Ajustes del nodo</h2>
+        <label for="cfgDevName">Nombre BLE / SSID (3–20 caracteres, sin espacios):</label>
+        <input type="text" id="cfgDevName" maxlength="20" placeholder="ENV-S304">
+        <div class="row">
+          <button class="btn-sec" onclick="adminSetName()">Cambiar nombre</button>
+          <button class="btn-warn" onclick="adminOpenPortal()">Activar Portal Wi-Fi / OTA</button>
+        </div>
+        <div class="muted" style="margin-top:6px">
+          El Portal Wi-Fi apaga el BLE temporalmente durante 5 min para actualizaciones OTA o recuperación en <code>http://192.168.4.1/</code>.
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: REVISIÓN DEL SISTEMA -->
+    <section class="view" id="view-diag">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <h2 style="margin:0">Revisión del sistema</h2>
+          <button class="btn-sec" style="padding:7px 11px;font-size:0.8rem" onclick="runFullDiagnostics()">Re-evaluar</button>
+        </div>
+        <div class="row">
+          <button class="btn-ok btn-full" onclick="runSignedPing()">Test de autenticación (PING firmado sin abrir)</button>
+        </div>
+        <div id="pingResult" class="muted" style="margin-top:8px"></div>
+        <div id="checksList"></div>
+      </div>
+
+      <div class="card">
+        <h2>Salud del nodo (DIAG)</h2>
+        <div class="muted">Solo disponible con perfil de Administrador.</div>
+        <div class="row">
+          <button class="btn-sec" id="btnFetchDiag" onclick="adminFetchDiag()">Consultar DIAG del nodo</button>
+        </div>
+        <div class="kv-grid" id="diagGrid"></div>
+      </div>
+
+      <div class="card">
+        <h3>Guía rápida si Android da problemas</h3>
+        <ol class="muted" style="margin:6px 0 0;padding-left:18px;line-height:1.6">
+          <li>Si vienes de la versión antigua: abre <strong>Ajustes → Bluetooth</strong> en Android y pulsa <strong>Olvidar</strong> sobre el antiguo <code>ESP32-Access</code>.</li>
+          <li>Usa <strong>Chrome</strong> o <strong>Edge</strong> en HTTPS y asegúrate de tener Bluetooth y Ubicación activados.</li>
+          <li>No dejes otra pestaña de la app abierta en segundo plano.</li>
+          <li>En v2.0 ya no se requiere PIN ni emparejamiento de Android.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button class="tabbtn active" data-tab="access" onclick="switchTab('access')">Acceso</button>
+    <button class="tabbtn hidden" data-tab="admin" id="tabBtnAdmin" onclick="switchTab('admin')">Admin</button>
+    <button class="tabbtn" data-tab="diag" onclick="switchTab('diag')">Revisión</button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="./qr.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
